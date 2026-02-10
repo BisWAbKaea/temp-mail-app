@@ -3,46 +3,44 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Universal Temp Mail</title>
+    <title>Fast Temp Mail</title>
     <style>
-        /* Simple & Clean Design */
-        body { font-family: sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; padding: 20px; }
-        .box { width: 100%; max-width: 500px; background: #222; padding: 20px; border-radius: 10px; border: 1px solid #444; }
-        h2 { text-align: center; color: #00e676; margin-top: 0; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0f0f0f; color: #fff; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .box { width: 100%; max-width: 500px; background: #1e1e1e; padding: 25px; border-radius: 12px; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        h2 { text-align: center; color: #00e676; margin-top: 0; text-transform: uppercase; letter-spacing: 1px; }
         
         .email-display {
-            background: #333; padding: 15px; text-align: center; border-radius: 5px;
-            font-size: 1.2rem; border: 2px dashed #555; margin-bottom: 20px; user-select: all;
+            background: #252525; padding: 15px; text-align: center; border-radius: 8px;
+            font-size: 1.2rem; border: 1px dashed #555; margin-bottom: 20px; user-select: all; color: #fff; font-family: monospace;
         }
 
         .btn-group { display: flex; gap: 10px; }
-        button { flex: 1; padding: 12px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; color: white; }
+        button { flex: 1; padding: 12px; cursor: pointer; border: none; border-radius: 6px; font-weight: bold; color: white; transition: transform 0.1s; }
         .btn-refresh { background: #2979ff; }
         .btn-new { background: #ff1744; }
-        button:hover { opacity: 0.9; }
+        button:hover { opacity: 0.9; transform: scale(1.02); }
 
-        #status { text-align: center; margin: 15px 0; color: #888; font-size: 0.9rem; }
+        #status { text-align: center; margin: 15px 0; color: #888; font-size: 0.9rem; min-height: 20px; }
         
         ul { list-style: none; padding: 0; }
-        li { background: #2d2d2d; padding: 10px; margin-bottom: 8px; border-radius: 4px; cursor: pointer; border-left: 3px solid #00e676; }
-        li:hover { background: #444; }
+        li { background: #2d2d2d; padding: 15px; margin-bottom: 10px; border-radius: 6px; cursor: pointer; border-left: 4px solid #00e676; transition: background 0.2s; }
+        li:hover { background: #383838; }
+        .subject { display: block; font-weight: bold; margin-bottom: 4px; }
+        .from { font-size: 0.8rem; color: #aaa; }
         
-        #email-view { display: none; background: #eee; color: #000; padding: 15px; border-radius: 5px; margin-top: 20px; }
-        .close-btn { background: #333; color: white; display: inline-block; padding: 5px 10px; border-radius: 3px; cursor: pointer; margin-bottom: 10px; }
-        
-        /* Error Log Area */
-        #debug-log { display: none; color: red; font-size: 12px; margin-top: 20px; border: 1px solid red; padding: 10px; }
+        #email-view { display: none; background: #fff; color: #000; padding: 20px; border-radius: 8px; margin-top: 20px; }
+        .close-btn { background: #333; color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-bottom: 15px; font-weight: bold; }
     </style>
 </head>
 <body>
 
     <div class="box">
-        <h2>📧 Universal Temp Mail</h2>
+        <h2>🚀 Fast Temp Mail</h2>
         
         <div class="email-display" id="addr">Generating...</div>
         
         <div class="btn-group">
-            <button class="btn-refresh" onclick="checkMail()">🔄 Check Inbox</button>
+            <button class="btn-refresh" onclick="fetchMail()">🔄 Refresh Inbox</button>
             <button class="btn-new" onclick="newAddress()">⚡ New Address</button>
         </div>
 
@@ -51,20 +49,20 @@
         <ul id="list"></ul>
 
         <div id="email-view">
-            <div class="close-btn" onclick="closeView()">❌ Close</div>
-            <div id="email-body"></div>
+            <button class="close-btn" onclick="closeView()">← Back to Inbox</button>
+            <div id="email-body" style="overflow-x: auto;"></div>
         </div>
-        
-        <div id="debug-log"></div>
     </div>
 
     <script>
         let user = '';
         let domain = '1secmail.com';
+        
+        // 🔥 MAGIC PROXY: CodeTabs (Raw JSON support)
+        const PROXY = 'https://api.codetabs.com/v1/proxy?quest=';
 
-        // 1. Generate Random Address
         function newAddress() {
-            const chars = 'abcdefghijklmnopqrstuvwxyz1234567890';
+            const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
             user = '';
             for(let i=0; i<10; i++) user += chars[Math.floor(Math.random() * chars.length)];
             
@@ -74,89 +72,79 @@
             document.getElementById('email-view').style.display = 'none';
         }
 
-        // 2. Universal Fetch Function (Bypasses Blocks)
-        async function universalFetch(targetUrl) {
-            // Using AllOrigins Proxy -> It returns JSON { contents: "response_string" }
-            const proxyUrl = 'https://api.allorigins.win/get?url=' + encodeURIComponent(targetUrl);
+        async function fetchMail() {
+            const status = document.getElementById('status');
+            status.innerText = 'Checking...';
             
+            // Direct API URL
+            const apiUrl = `https://www.1secmail.com/api/v1/?action=getMessages&login=${user}&domain=${domain}`;
+            // Combine with Proxy
+            const finalUrl = PROXY + encodeURIComponent(apiUrl);
+
             try {
-                const response = await fetch(proxyUrl);
-                const data = await response.json();
+                const response = await fetch(finalUrl);
                 
-                // Parse the inner content
-                if (data.contents) {
-                    return JSON.parse(data.contents);
-                } else {
-                    throw new Error("Proxy returned empty content");
-                }
-            } catch (e) {
-                logError(e);
-                return null;
-            }
-        }
+                if(!response.ok) throw new Error("Proxy Error");
+                
+                const data = await response.json();
 
-        // 3. Check Inbox
-        async function checkMail() {
-            document.getElementById('status').innerText = 'Checking...';
-            
-            const url = `https://www.1secmail.com/api/v1/?action=getMessages&login=${user}&domain=${domain}`;
-            const data = await universalFetch(url);
-
-            if (data) {
                 const list = document.getElementById('list');
-                list.innerHTML = ''; // Clear old
+                list.innerHTML = ''; 
 
                 if (data.length === 0) {
-                    document.getElementById('status').innerText = 'Inbox is empty';
+                    status.innerText = 'Inbox is empty';
                 } else {
-                    document.getElementById('status').innerText = `✅ ${data.length} Emails Found!`;
+                    status.innerText = `✅ ${data.length} New Email(s)!`;
                     data.forEach(mail => {
                         list.innerHTML += `
                             <li onclick="readMail('${mail.id}')">
-                                <strong>${mail.subject}</strong><br>
-                                <small>${mail.from}</small>
+                                <span class="subject">${mail.subject || '(No Subject)'}</span>
+                                <span class="from">From: ${mail.from}</span>
                             </li>
                         `;
                     });
                 }
-            } else {
-                document.getElementById('status').innerText = '⚠️ Error checking mail';
+            } catch (e) {
+                console.error(e);
+                status.innerText = '⚠️ Retrying connection...';
             }
         }
 
-        // 4. Read Email
         async function readMail(id) {
-            document.getElementById('status').innerText = 'Loading message...';
+            const status = document.getElementById('status');
+            status.innerText = 'Opening email...';
             
-            const url = `https://www.1secmail.com/api/v1/?action=readMessage&login=${user}&domain=${domain}&id=${id}`;
-            const data = await universalFetch(url);
+            const apiUrl = `https://www.1secmail.com/api/v1/?action=readMessage&login=${user}&domain=${domain}&id=${id}`;
+            const finalUrl = PROXY + encodeURIComponent(apiUrl);
 
-            if (data) {
+            try {
+                const response = await fetch(finalUrl);
+                const data = await response.json();
+
                 document.getElementById('email-view').style.display = 'block';
                 document.getElementById('email-body').innerHTML = `
-                    <h3>${data.subject}</h3>
-                    <p>From: ${data.from}</p>
-                    <hr>
-                    <div>${data.htmlBody || data.body}</div>
+                    <h3 style="margin-top:0">${data.subject}</h3>
+                    <p style="color:#666"><strong>From:</strong> ${data.from} <br> <strong>Date:</strong> ${data.date}</p>
+                    <hr style="border:1px solid #ddd; margin: 15px 0;">
+                    <div style="line-height:1.6">${data.htmlBody || data.body}</div>
                 `;
-                document.getElementById('status').innerText = 'Reading...';
+                status.innerText = 'Reading message';
+            } catch (e) {
+                alert('Error opening email. Try again.');
             }
         }
 
         function closeView() {
             document.getElementById('email-view').style.display = 'none';
-        }
-
-        // Error Logger (Dikhega agar code fata toh)
-        function logError(e) {
-            const debug = document.getElementById('debug-log');
-            debug.style.display = 'block';
-            debug.innerText = "Error: " + e.message;
-            console.error(e);
+            document.getElementById('status').innerText = 'Inbox';
         }
 
         // Start
         newAddress();
+        
+        // Auto-check every 5 seconds
+        setInterval(fetchMail, 5000);
+
     </script>
 
 </body>
