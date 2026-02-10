@@ -1,104 +1,163 @@
-<script>
-        let user = '';
-        let domain = '1secmail.com';
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal Temp Mail</title>
+    <style>
+        /* Simple & Clean Design */
+        body { font-family: sans-serif; background: #121212; color: #fff; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        .box { width: 100%; max-width: 500px; background: #222; padding: 20px; border-radius: 10px; border: 1px solid #444; }
+        h2 { text-align: center; color: #00e676; margin-top: 0; }
         
-        // 🔥 NEW: Using a faster proxy service
-        const PROXY_URL = 'https://corsproxy.io/?'; 
-
-        function generateNewEmail() {
-            const chars = 'abcdefghijklmnopqrstuvwxyz1234567890';
-            user = '';
-            for(let i=0; i<10; i++){
-                user += chars[Math.floor(Math.random() * chars.length)];
-            }
-            
-            const fullEmail = `${user}@${domain}`;
-            document.getElementById('current-email').innerText = fullEmail;
-            
-            // UI Reset
-            document.getElementById('inbox').innerHTML = '';
-            document.getElementById('status').innerText = 'Waiting for emails...';
-            document.getElementById('status').style.color = '#aaa';
-            closeMessage();
+        .email-display {
+            background: #333; padding: 15px; text-align: center; border-radius: 5px;
+            font-size: 1.2rem; border: 2px dashed #555; margin-bottom: 20px; user-select: all;
         }
 
-        async function checkInbox() {
-            const statusEl = document.getElementById('status');
-            statusEl.innerText = 'Checking...';
-            
-            const apiUrl = `https://www.1secmail.com/api/v1/?action=getMessages&login=${user}&domain=${domain}`;
-            // Encode the URL safely
-            const finalUrl = PROXY_URL + encodeURIComponent(apiUrl);
+        .btn-group { display: flex; gap: 10px; }
+        button { flex: 1; padding: 12px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; color: white; }
+        .btn-refresh { background: #2979ff; }
+        .btn-new { background: #ff1744; }
+        button:hover { opacity: 0.9; }
 
+        #status { text-align: center; margin: 15px 0; color: #888; font-size: 0.9rem; }
+        
+        ul { list-style: none; padding: 0; }
+        li { background: #2d2d2d; padding: 10px; margin-bottom: 8px; border-radius: 4px; cursor: pointer; border-left: 3px solid #00e676; }
+        li:hover { background: #444; }
+        
+        #email-view { display: none; background: #eee; color: #000; padding: 15px; border-radius: 5px; margin-top: 20px; }
+        .close-btn { background: #333; color: white; display: inline-block; padding: 5px 10px; border-radius: 3px; cursor: pointer; margin-bottom: 10px; }
+        
+        /* Error Log Area */
+        #debug-log { display: none; color: red; font-size: 12px; margin-top: 20px; border: 1px solid red; padding: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="box">
+        <h2>📧 Universal Temp Mail</h2>
+        
+        <div class="email-display" id="addr">Generating...</div>
+        
+        <div class="btn-group">
+            <button class="btn-refresh" onclick="checkMail()">🔄 Check Inbox</button>
+            <button class="btn-new" onclick="newAddress()">⚡ New Address</button>
+        </div>
+
+        <div id="status">Connecting...</div>
+
+        <ul id="list"></ul>
+
+        <div id="email-view">
+            <div class="close-btn" onclick="closeView()">❌ Close</div>
+            <div id="email-body"></div>
+        </div>
+        
+        <div id="debug-log"></div>
+    </div>
+
+    <script>
+        let user = '';
+        let domain = '1secmail.com';
+
+        // 1. Generate Random Address
+        function newAddress() {
+            const chars = 'abcdefghijklmnopqrstuvwxyz1234567890';
+            user = '';
+            for(let i=0; i<10; i++) user += chars[Math.floor(Math.random() * chars.length)];
+            
+            document.getElementById('addr').innerText = `${user}@${domain}`;
+            document.getElementById('list').innerHTML = '';
+            document.getElementById('status').innerText = 'Ready. Waiting for emails...';
+            document.getElementById('email-view').style.display = 'none';
+        }
+
+        // 2. Universal Fetch Function (Bypasses Blocks)
+        async function universalFetch(targetUrl) {
+            // Using AllOrigins Proxy -> It returns JSON { contents: "response_string" }
+            const proxyUrl = 'https://api.allorigins.win/get?url=' + encodeURIComponent(targetUrl);
+            
             try {
-                const response = await fetch(finalUrl);
-                
-                if (!response.ok) {
-                    throw new Error(`Server Error: ${response.status}`);
-                }
-                
+                const response = await fetch(proxyUrl);
                 const data = await response.json();
-                const inboxList = document.getElementById('inbox');
-                inboxList.innerHTML = ''; 
                 
-                if(data.length === 0) {
-                    statusEl.innerText = 'Inbox is empty';
+                // Parse the inner content
+                if (data.contents) {
+                    return JSON.parse(data.contents);
                 } else {
-                    statusEl.innerText = `✅ ${data.length} email(s) found!`;
-                    statusEl.style.color = '#4CAF50';
-                    
-                    data.forEach(email => {
-                        inboxList.innerHTML += `
-                            <li class="email-item" onclick="readEmail('${email.id}')">
-                                <span class="email-subject">${email.subject || '(No Subject)'}</span>
-                                <span class="email-from">From: ${email.from}</span>
-                                <span style="float:right; font-size:0.8rem; color:#888;">${email.date}</span>
+                    throw new Error("Proxy returned empty content");
+                }
+            } catch (e) {
+                logError(e);
+                return null;
+            }
+        }
+
+        // 3. Check Inbox
+        async function checkMail() {
+            document.getElementById('status').innerText = 'Checking...';
+            
+            const url = `https://www.1secmail.com/api/v1/?action=getMessages&login=${user}&domain=${domain}`;
+            const data = await universalFetch(url);
+
+            if (data) {
+                const list = document.getElementById('list');
+                list.innerHTML = ''; // Clear old
+
+                if (data.length === 0) {
+                    document.getElementById('status').innerText = 'Inbox is empty';
+                } else {
+                    document.getElementById('status').innerText = `✅ ${data.length} Emails Found!`;
+                    data.forEach(mail => {
+                        list.innerHTML += `
+                            <li onclick="readMail('${mail.id}')">
+                                <strong>${mail.subject}</strong><br>
+                                <small>${mail.from}</small>
                             </li>
                         `;
                     });
                 }
-            } catch (error) {
-                console.error("Fetch error details:", error);
-                // Show exact error on screen for debugging
-                statusEl.innerText = '⚠️ Connection failed. Retrying...';
-                statusEl.style.color = '#f44336';
+            } else {
+                document.getElementById('status').innerText = '⚠️ Error checking mail';
             }
         }
 
-        async function readEmail(id) {
-            document.getElementById('status').innerText = 'Opening email...';
+        // 4. Read Email
+        async function readMail(id) {
+            document.getElementById('status').innerText = 'Loading message...';
             
-            const apiUrl = `https://www.1secmail.com/api/v1/?action=readMessage&login=${user}&domain=${domain}&id=${id}`;
-            const finalUrl = PROXY_URL + encodeURIComponent(apiUrl);
+            const url = `https://www.1secmail.com/api/v1/?action=readMessage&login=${user}&domain=${domain}&id=${id}`;
+            const data = await universalFetch(url);
 
-            try {
-                const response = await fetch(finalUrl);
-                const data = await response.json();
-                
-                document.getElementById('inbox').style.display = 'none';
-                document.getElementById('message-view').style.display = 'block';
-                document.getElementById('email-content').innerHTML = `
-                    <h3 style="margin-top:0">${data.subject}</h3>
-                    <p style="color:#666"><strong>From:</strong> ${data.from} <br> <strong>Date:</strong> ${data.date}</p>
-                    <hr style="border:1px solid #eee">
-                    <div style="margin-top:15px; font-family: sans-serif; line-height: 1.6;">${data.htmlBody || data.body}</div>
+            if (data) {
+                document.getElementById('email-view').style.display = 'block';
+                document.getElementById('email-body').innerHTML = `
+                    <h3>${data.subject}</h3>
+                    <p>From: ${data.from}</p>
+                    <hr>
+                    <div>${data.htmlBody || data.body}</div>
                 `;
-                document.getElementById('status').innerText = 'Reading email';
-            } catch (error) {
-                alert('Error opening email. Please try refreshing.');
+                document.getElementById('status').innerText = 'Reading...';
             }
         }
 
-        function closeMessage() {
-            document.getElementById('message-view').style.display = 'none';
-            document.getElementById('inbox').style.display = 'block';
-            document.getElementById('status').innerText = 'Inbox';
+        function closeView() {
+            document.getElementById('email-view').style.display = 'none';
         }
 
-        // Initialize
-        generateNewEmail();
-        
-        // Check inbox every 5 seconds
-        setInterval(checkInbox, 5000);
+        // Error Logger (Dikhega agar code fata toh)
+        function logError(e) {
+            const debug = document.getElementById('debug-log');
+            debug.style.display = 'block';
+            debug.innerText = "Error: " + e.message;
+            console.error(e);
+        }
 
+        // Start
+        newAddress();
     </script>
+
+</body>
+</html>
